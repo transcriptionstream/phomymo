@@ -5,9 +5,9 @@
  */
 
 import { CanvasRenderer } from './canvas.js?v=115';
-import { BLETransport } from './ble.js?v=104';
-import { USBTransport } from './usb.js?v=101';
-import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=128';
+import { BLETransport } from './ble.js?v=105';
+import { USBTransport } from './usb.js?v=102';
+import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=129';
 import {
   createTextElement,
   createImageElement,
@@ -5701,6 +5701,14 @@ function checkCompatibility() {
   state.canPrint = canPrint;
 
   if (warnings.length > 0) {
+    // Say what still works when only one transport is missing
+    let subtitle = 'Printing requires Chrome, Edge, Opera or another Chromium-based browser';
+    if (canPrint && !hasBluetooth) {
+      subtitle = 'USB printing is available. For Bluetooth printing, use Chrome, Edge or Opera on desktop.';
+    } else if (canPrint && !hasUsb) {
+      subtitle = 'Bluetooth printing is available. For USB printing, use Chrome, Edge or Opera on desktop.';
+    }
+
     const overlay = document.createElement('div');
     overlay.id = 'compatibility-warning';
     overlay.className = 'fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4';
@@ -5714,7 +5722,7 @@ function checkCompatibility() {
             </div>
             <div>
               <h3 class="text-lg font-bold">Limited Browser Support</h3>
-              <p class="text-amber-100 text-xs">Printing requires Chrome, Edge, Opera or another Chromium-based browser</p>
+              <p class="text-amber-100 text-xs">${subtitle}</p>
             </div>
           </div>
         </div>
@@ -5762,7 +5770,7 @@ function checkCompatibility() {
           <!-- Supported Printers (compact) -->
           <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Supported Printers</p>
-            <p class="text-xs text-gray-700">P12, A30, M02-M260, M04S, T02, D30-D110, Q30/Q30S, PM-241</p>
+            <p class="text-xs text-gray-700">P12, A30, M02-M260, M04S, T02, D30-D110, D520, Q30/Q30S, PM-241</p>
           </div>
 
           <!-- Action Button -->

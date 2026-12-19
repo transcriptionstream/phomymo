@@ -138,6 +138,10 @@ const $$ = (sel) => document.querySelectorAll(sel);
 // Default to M-series sizes (imported from constants.js)
 let LABEL_SIZES = { ...M_SERIES_LABEL_SIZES, ...M_SERIES_ROUND_LABELS };
 
+const bluetoothMode = document.querySelector('meta[name="local-bluetooth"]')?.content;
+const localBluetooth = bluetoothMode === 'python' ||
+  (bluetoothMode === 'auto' && !BLETransport.isAvailable());
+
 // App state
 const state = {
   connectionType: 'ble',
@@ -4655,7 +4659,15 @@ async function handleConnect(event) {
 
     const isBLE = state.connectionType === 'ble';
 
-    if (isBLE) {
+    if (isBLE && localBluetooth) {
+      setStatus('Looking for Bluetooth printers…');
+      const { LocalBLETransport } = await import('./local-ble.js?v=1');
+      state.transport = new LocalBLETransport();
+      state.transport.onDisconnect = () => {
+        updateConnectionStatus(false);
+        setStatus('Printer disconnected');
+      };
+    } else if (isBLE) {
       if (!BLETransport.isAvailable()) {
         throw new Error('Bluetooth is not supported');
       }
@@ -5657,7 +5669,7 @@ function hideShortcutsModal() {
  */
 function disableUnsupportedConnOptions(selectEl) {
   if (!selectEl) return;
-  const hasBluetooth = 'bluetooth' in navigator;
+  const hasBluetooth = localBluetooth || BLETransport.isAvailable();
   const hasUsb = 'usb' in navigator;
   for (const opt of selectEl.options) {
     if (opt.value === 'ble' && !hasBluetooth) {
@@ -5677,18 +5689,18 @@ function checkCompatibility() {
   const warnings = [];
   let canPrint = true;
 
-  if (!window.isSecureContext) {
+  if (!localBluetooth && !window.isSecureContext) {
     warnings.push('HTTPS required for printing - this app must be served over a secure connection');
     canPrint = false;
   }
 
-  const hasBluetooth = 'bluetooth' in navigator;
+  const hasBluetooth = localBluetooth || BLETransport.isAvailable();
   const hasUsb = 'usb' in navigator;
 
   if (!hasBluetooth) {
     warnings.push('Bluetooth printing isn\'t supported in this browser');
   }
-  if (!hasUsb) {
+  if (!hasUsb && !localBluetooth) {
     warnings.push('USB printing isn\'t supported in this browser');
   }
 
@@ -7188,7 +7200,7 @@ function init() {
   const connType = $('#conn-type');
   disableUnsupportedConnOptions(connType);
   // If default ('ble') isn't supported, fall back to USB when available
-  if (!('bluetooth' in navigator) && 'usb' in navigator) {
+  if (!localBluetooth && !BLETransport.isAvailable() && 'usb' in navigator) {
     state.connectionType = 'usb';
     if (connType) connType.value = 'usb';
   }

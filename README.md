@@ -15,15 +15,35 @@ A free, browser-based label designer for Phomemo thermal printers. No drivers ne
 2. Click **Connect** to pair with your printer via Bluetooth (or **USB** for PM-241)
 3. Design your label and click **Print**
 
-To run locally (Web Bluetooth requires HTTPS or localhost):
+The hosted app uses Web Bluetooth for Bluetooth printing and WebUSB for USB printing. Android Chrome supports the touch interface. Bluetooth printing on iOS is unsupported.
+
+## Running Locally
+
+The local server lets you print from desktop browsers without Web Bluetooth, including Safari and Firefox. It uses Python to communicate with the printer over Bluetooth Low Energy (BLE). The bridge uses the same printer definitions and print protocols as Web Bluetooth. Hardware testing so far covers the D30 on macOS.
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this command from the repository root.
 
 ```bash
-cd src/web
-python3 -m http.server 8080
-# Open http://localhost:8080 in Chrome
+uv run app.py --open
 ```
 
-**Requires:** Chrome, Edge, or another Chromium-based browser. Web Bluetooth is not available in Firefox or Safari. Android Chrome is supported with full touch UI; iOS is not supported. PM-241 printers require USB (WebUSB).
+`uv` installs the Python dependencies automatically. The server listens only on your computer. `--open` launches the designer in your default browser. To choose a different browser, omit `--open` and visit [http://127.0.0.1:8765/](http://127.0.0.1:8765/).
+
+1. Turn on the printer.
+2. In the designer, click **Connect**.
+3. Select the printer in the pop-up. See [Connection Tips](#connection-tips) below if the printer does not connect.
+
+Keep the server running while you print. Press `Ctrl+C` in the terminal to stop it.
+
+| Option | Bluetooth behavior |
+|--------|--------------------|
+| `--bluetooth auto` (default) | Use Web Bluetooth when available, otherwise use the Python bridge. |
+| `--bluetooth browser` | Disable the Python bridge and use Web Bluetooth only. |
+| `--bluetooth python` | Use the Python bridge even when the browser supports Web Bluetooth. |
+
+USB printing still requires WebUSB in the browser.
+
+For troubleshooting, run `uv run app.py --verbose`. The terminal shows Python bridge connections and errors by default. Verbose mode adds Bluetooth setup details, transfer sizes, timings, and error traces. To exercise the bridge in a browser with Web Bluetooth, add `--bluetooth python`.
 
 ## Features
 
@@ -98,7 +118,8 @@ Built-in definitions are loaded from `printers.json` at startup.
 
 ## Connection Tips
 
-When the Bluetooth device picker appears, select the device showing a **signal strength indicator**. Devices listed without signal strength may be cached/ghost entries that won't connect properly.
+- **Web Bluetooth** — Select the device showing a signal strength indicator. Entries without one may be cached devices that won't connect.
+- **Python Bluetooth** — You may need to pair (or reconnect to) the printer in your operating system’s Bluetooth settings before you can connect to the printer in the web app. If your printer still doesn’t appear in the web app, Shift-click **Connect** to show all named BLE devices, then select your printer and choose its model if prompted.
 
 ## USB on Linux
 
@@ -148,6 +169,7 @@ Many Phomemo printers report a generic name like "USB Composite Device" over USB
 
 ```
 phomymo/
+├── app.py                 # Local server and optional Bluetooth bridge
 ├── src/
 │   └── web/
 │       ├── index.html     # Main UI
@@ -158,6 +180,7 @@ phomymo/
 │       ├── storage.js     # localStorage persistence
 │       ├── templates.js   # Variable substitution & CSV
 │       ├── ble.js         # Web Bluetooth transport
+│       ├── local-ble.js   # WebSocket connection to the Python bridge
 │       ├── usb.js         # WebUSB transport
 │       ├── printer.js     # Print protocols
 │       ├── printers.json  # Built-in printer definitions

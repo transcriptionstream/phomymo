@@ -276,11 +276,13 @@ export class BLETransport {
     console.log('Getting service...');
     const servicesToTry = BLE.ALT_SERVICE_UUIDS || [BLE.SERVICE_UUID];
     let lastError = null;
+    let foundServiceUuid = null;
 
     for (const serviceUuid of servicesToTry) {
       try {
         console.log(`Trying service UUID: ${typeof serviceUuid === 'number' ? '0x' + serviceUuid.toString(16) : serviceUuid}`);
         this.service = await this.server.getPrimaryService(serviceUuid);
+        foundServiceUuid = serviceUuid;
         console.log('Service found!');
         break;
       } catch (e) {
@@ -294,7 +296,16 @@ export class BLETransport {
     }
 
     console.log('Getting characteristics...');
-    this.writeChar = await this.service.getCharacteristic(BLE.WRITE_CHAR_UUID);
+    let usingAltChar = false;
+    try {
+      this.writeChar = await this.service.getCharacteristic(BLE.WRITE_CHAR_UUID);
+    } catch (e) {
+      const altWriteChar = BLE.ALT_WRITE_CHAR_UUIDS?.[foundServiceUuid];
+      if (!altWriteChar) throw e;
+      console.log(`Using alternative write characteristic 0x${altWriteChar.toString(16)}`);
+      this.writeChar = await this.service.getCharacteristic(altWriteChar);
+      usingAltChar = true;
+    }
 
     // Log characteristic properties for debugging
     const props = this.writeChar.properties;
@@ -306,12 +317,17 @@ export class BLETransport {
     });
 
     // Determine if we need to use writeValue instead of writeValueWithoutResponse
-    this._useWriteWithResponse = !props.writeWithoutResponse && props.write;
+    // Alternative characteristics use it whenever available, so the printer paces the data
+    this._useWriteWithResponse = props.write && (usingAltChar || !props.writeWithoutResponse);
     if (this._useWriteWithResponse) {
       console.log('Device requires writeValue (with response)');
     }
 
-    if (this.device._skipNotifications) {
+    if (usingAltChar) {
+      // These printers don't answer the Phomemo status queries. Without notifications the
+      // queries are skipped, which also keeps their bytes out of the first TSPL command.
+      console.log('Skipping notifications (alternative write characteristic in use)');
+    } else if (this.device._skipNotifications) {
       console.log('Skipping notifications for this device (previous attempt dropped the connection)');
     } else {
       try {

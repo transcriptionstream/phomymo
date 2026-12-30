@@ -189,6 +189,28 @@
       "builtin": true
     },
     {
+      "id": "m128",
+      "name": "M128",
+      "group": "M128 Series",
+      "description": "Narrow label maker, right-aligned roll (48mm, BLE, TSPL protocol)",
+      "protocol": "tspl",
+      "widthBytes": 48,
+      "dpi": 203,
+      "alignment": "right",
+      "rotated": false,
+      "tape": false,
+      "tapeWidths": null,
+      "defaultTapeWidth": null,
+      "namePatterns": ["M128"],
+      "labelPresets": "m-series",
+      "tsplGapMm": 5,
+      "tsplOffsetMm": 0,
+      "tsplSpeed": null,
+      "tsplChunkSize": 128,
+      "tsplSendEnd": false,
+      "builtin": true
+    },
+    {
       "id": "m200",
       "name": "M200",
       "group": "M200 Series",

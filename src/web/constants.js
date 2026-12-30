@@ -118,9 +118,14 @@ export const BLE = {
     0xff00,           // Standard Phomemo
     0xffe0,           // Common thermal printer service
     0xae30,           // Some label printers
+    0x18f0,           // M128 (generic printer service, writes on 0x2AF1)
     '49535343-fe7d-4ae5-8fa9-9fafd205e455', // ISS (Issc) service
     '0000ff00-0000-1000-8000-00805f9b34fb', // Full UUID variant
   ],
+  // Write characteristic for services that don't have WRITE_CHAR_UUID
+  ALT_WRITE_CHAR_UUIDS: {
+    0x18f0: 0x2af1,
+  },
   CHUNK_SIZE: 128,
   CHUNK_DELAY_MS: 20,
   MAX_RETRIES: 1,

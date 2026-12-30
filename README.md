@@ -57,6 +57,7 @@ python3 -m http.server 8080
 | T02 | 48mm (384px) | Mini sticker printer |
 | M04S / M04AS | 53/80/110mm | 300 DPI multi-width printer (select paper size in settings) |
 | M110 / M120 | 48mm (384px) | Narrow label makers |
+| M128 | 48mm (384px) | Narrow label maker, over BLE (TSPL protocol) |
 | M200 / M250 | 75mm (608px) | Mid-size labels |
 | M220 / M221 | 72mm (576px) | Wide labels |
 | M260 | 72mm (576px) | Wide label maker |

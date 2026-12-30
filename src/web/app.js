@@ -4625,6 +4625,18 @@ function initPrinterModelPrompt() {
 }
 
 /**
+ * Check if a model is a variant of the detected printer that can only be picked
+ * by hand: same group, but no name patterns of its own (e.g. M04S 80/110mm paper).
+ * @param {string} model - Selected printer model id
+ * @param {Object|null} detected - Definition matched from the device name
+ * @returns {boolean}
+ */
+function isManualVariantOf(model, detected) {
+  const def = getPrinterDefinition(model);
+  return !!def && !!detected && def.group === detected.group && !def.namePatterns?.length;
+}
+
+/**
  * Handle connect button click
  * @param {MouseEvent} event - Click event (shift+click shows all devices)
  */
@@ -4683,7 +4695,10 @@ async function handleConnect(event) {
 
     // Determine effective model: auto-detect for recognized devices, else saved mapping > print settings
     let effectiveModel = printerModel;
-    if (recognized) {
+    if (recognized && isManualVariantOf(printerModel, getDetectedDefinition(deviceName))) {
+      // Keep the chosen paper width (e.g. M04S 80/110mm) - the device name can't tell us that
+      console.log(`Keeping selected model: ${printerModel}`);
+    } else if (recognized) {
       // Device is recognized - use auto-detection (ignore saved model which may be outdated)
       effectiveModel = 'auto';
       state.printSettings.printerModel = 'auto';

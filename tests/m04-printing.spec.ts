@@ -100,4 +100,16 @@ test.describe('M04-series printing', () => {
     await page.click('#print-btn');
     await expect(page.locator('#status-message')).toHaveText(/stopped accepting data/, { timeout: 20_000 });
   });
+
+  test('a paper width chosen before connecting is kept', async ({ page }) => {
+    await openWithPrinter(page);
+    await page.click('#print-settings-btn');
+    await page.selectOption('#printer-model', 'm04s-110');
+    await page.click('#print-settings-save');
+    await connect(page);
+    await page.click('#print-btn');
+    await expect(page.locator('#status-message')).toHaveText('Print complete!', { timeout: 20_000 });
+
+    expect((await printerState(page)).width).toBe(154);
+  });
 });

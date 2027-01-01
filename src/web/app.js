@@ -40,7 +40,7 @@ import {
   collapseToSingleZone,
   hasElementsInHigherZones,
   removeElementsInHigherZones,
-} from './elements.js?v=101';
+} from './elements.js?v=102';
 import {
   HandleType,
   getHandleAtPoint,
@@ -4618,10 +4618,32 @@ function renderQRFieldsHTML(qrType, qrFields, idPrefix) {
 function recomputeQRData(element) {
   const qrData = buildQRData(element.qrType, element.qrFields);
   modifyElement(element.id, { qrData });
+  // The structured fields bypass the Data input's own validation, so an
+  // over-long message would otherwise just make the code vanish silently.
+  const validation = validateQRData(qrData);
+  if (!validation.valid && qrData.length > 0) setStatus(validation.error);
   const dataInput = $('#prop-qr-data');
   if (dataInput && state.selectedIds[0] === element.id) dataInput.value = qrData;
   const mobileVal = $('#mobile-prop-value');
   if (mobileVal && state.selectedIds[0] === element.id) mobileVal.value = qrData;
+}
+
+/**
+ * Switch a QR element to another type without throwing away what it
+ * already encodes: going back to plain text keeps the current payload as
+ * editable text, and going from a plain-text URL to "Website URL" carries
+ * the address into the URL field. Other switches start with empty fields.
+ */
+function changeQRType(element, newType) {
+  const previousType = element.qrType || 'text';
+  const previousData = element.qrData || '';
+  element.qrType = newType;
+  element.qrFields = {};
+  if (newType === 'text') return; // keep qrData exactly as it is
+  if (newType === 'url' && previousType === 'text' && /^\S+\.\S+$/.test(previousData.trim())) {
+    element.qrFields = { url: previousData.trim() };
+  }
+  recomputeQRData(element);
 }
 
 /**
@@ -7195,9 +7217,7 @@ function wireUpMobilePropHandlers(element) {
   // QR type selector + structured fields
   $('#mobile-prop-qr-type')?.addEventListener('change', (e) => {
     saveHistory();
-    element.qrType = e.target.value;
-    element.qrFields = {};
-    recomputeQRData(element);
+    changeQRType(element, e.target.value);
     populateMobileProps(); // Refresh to show the new type's fields
   });
   const mobileQrFieldsContainer = $('#mobile-qr-type-fields');
@@ -8684,10 +8704,8 @@ function init() {
     const element = state.elements.find(el => el.id === id);
     if (!element) return;
     saveHistory();
-    element.qrType = e.target.value;
-    element.qrFields = {};
+    changeQRType(element, e.target.value);
     renderDesktopQRTypeUI(element);
-    recomputeQRData(element);
   });
 
 

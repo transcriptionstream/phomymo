@@ -108,6 +108,17 @@ function escapeWifiValue(str) {
 }
 
 /**
+ * Escape a text value for vCard 3.0 / MECARD (backslash-escape \ ; , and,
+ * for MECARD, : as well; newlines become a literal "\n"). Without this a
+ * semicolon or comma typed into a name or organisation is read by scanners
+ * as a field separator.
+ */
+function escapeContactValue(str, { colon = false } = {}) {
+  const pattern = colon ? /([\\;,:])/g : /([\\;,])/g;
+  return String(str ?? '').replace(pattern, '\\$1').replace(/\r?\n/g, '\\n');
+}
+
+/**
  * Build the final QR payload string from a structured type + field set.
  * Pure function - the caller is responsible for writing the result into
  * the element's qrData. 'text' (and any unrecognized type) just passes
@@ -137,10 +148,11 @@ export function buildQRData(type, fields = {}) {
     }
 
     case 'phone':
-      return `tel:${f('phone')}`;
+      // tel: URIs must not contain spaces ("+1 555 123 4567" -> "+15551234567")
+      return `tel:${f('phone').replace(/\s+/g, '')}`;
 
     case 'sms': {
-      const phone = f('phone');
+      const phone = f('phone').replace(/\s+/g, '');
       const message = f('message');
       return `SMSTO:${phone}:${message}`;
     }
@@ -174,10 +186,10 @@ export function buildQRData(type, fields = {}) {
         const parts = name.trim().split(/\s+/);
         const last = parts.length > 1 ? parts[parts.length - 1] : '';
         const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : parts[0] || '';
-        lines.push(`N:${last};${first};;;`);
-        lines.push(`FN:${name}`);
+        lines.push(`N:${escapeContactValue(last)};${escapeContactValue(first)};;;`);
+        lines.push(`FN:${escapeContactValue(name)}`);
       }
-      if (org) lines.push(`ORG:${org}`);
+      if (org) lines.push(`ORG:${escapeContactValue(org)}`);
       if (phone) lines.push(`TEL:${phone}`);
       if (email) lines.push(`EMAIL:${email}`);
       if (url) lines.push(`URL:${url}`);
@@ -190,9 +202,10 @@ export function buildQRData(type, fields = {}) {
       const phone = f('phone');
       const email = f('email');
       const parts = [];
-      if (name) parts.push(`N:${name}`);
-      if (phone) parts.push(`TEL:${phone}`);
-      if (email) parts.push(`EMAIL:${email}`);
+      const esc = (v) => escapeContactValue(v, { colon: true });
+      if (name) parts.push(`N:${esc(name)}`);
+      if (phone) parts.push(`TEL:${esc(phone)}`);
+      if (email) parts.push(`EMAIL:${esc(email)}`);
       return `MECARD:${parts.join(';')};;`;
     }
 
@@ -207,7 +220,9 @@ export function buildQRData(type, fields = {}) {
  * 'vcard' case expects. Handles the common single-contact vCard 2.1/3.0
  * line format (PROP;PARAM=VALUE:data), including folded continuation
  * lines (RFC 2425 - a line starting with a space/tab continues the
- * previous one) and the simple cases of escaped semicolons in N/FN.
+ * previous one), backslash-escaped \; \, \\ and \n in values, and grouped
+ * properties such as "item1.EMAIL" (how Apple Contacts exports labelled
+ * entries).
  */
 export function parseVCF(text) {
   const rawLines = text.split(/\r\n|\r|\n/);
@@ -220,21 +235,28 @@ export function parseVCF(text) {
     }
   }
 
+  // Split on unescaped semicolons, then unescape each component.
+  const unescape = (v) => v.replace(/\\([\\;,:nN])/g, (_, c) => (c === 'n' || c === 'N' ? ' ' : c));
+  const splitComponents = (v) => (v.match(/(?:\\.|[^;\\])*/g) || [])
+    .filter((part, i, all) => part !== '' || i === 0 || all[i - 1] === '')
+    .map(unescape);
+
   const result = { name: '', phone: '', email: '', org: '', url: '' };
   for (const line of lines) {
     const colonIdx = line.indexOf(':');
     if (colonIdx < 0) continue;
     const propPart = line.slice(0, colonIdx);
     const value = line.slice(colonIdx + 1).trim();
-    const prop = propPart.split(';')[0].toUpperCase();
+    // Drop any group prefix ("item1.TEL" -> "TEL") and parameters (";TYPE=CELL")
+    const prop = propPart.split(';')[0].replace(/^[^.]+\./, '').toUpperCase();
 
     switch (prop) {
       case 'FN':
-        if (!result.name) result.name = value;
+        if (!result.name) result.name = unescape(value);
         break;
       case 'N':
         if (!result.name) {
-          const [last, first] = value.split(';');
+          const [last, first] = splitComponents(value);
           result.name = [first, last].filter(Boolean).join(' ').trim();
         }
         break;
@@ -245,7 +267,7 @@ export function parseVCF(text) {
         if (!result.email) result.email = value;
         break;
       case 'ORG':
-        if (!result.org) result.org = value.replace(/;/g, ' ').trim();
+        if (!result.org) result.org = splitComponents(value).filter(Boolean).join(' ').trim();
         break;
       case 'URL':
         if (!result.url) result.url = value;

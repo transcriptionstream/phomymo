@@ -4731,6 +4731,12 @@ function addShapeElement(shapeType = 'rectangle', options = {}) {
   const dims = state.renderer.getSingleLabelDimensions();
   let width = shapeType === 'line' ? 100 : 80;
   let height = shapeType === 'line' ? 4 : 60;
+  // Regular polygons and the star start square so they match their picker
+  // icons instead of being squashed into the 80x60 rectangle default.
+  if (['pentagon', 'octagon', 'star'].includes(shapeType)) {
+    width = 60;
+    height = 60;
+  }
   if (presetSize) {
     width = presetSize;
     height = presetSize;

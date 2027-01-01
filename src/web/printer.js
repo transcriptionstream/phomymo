@@ -464,7 +464,7 @@ function isM110Printer(deviceName, modelOverride = 'auto') {
   return _resolveConfig(deviceName, modelOverride).protocol === 'm110';
 }
 
-function isM04Printer(deviceName, modelOverride = 'auto') {
+export function isM04Printer(deviceName, modelOverride = 'auto') {
   return _resolveConfig(deviceName, modelOverride).protocol === 'm04';
 }
 
@@ -863,6 +863,7 @@ async function printM02(transport, data, widthBytes, heightLines, density, onPro
  */
 async function printM04(transport, data, widthBytes, heightLines, density, feed, onProgress) {
   console.log('Using M04-series protocol (300 DPI)...');
+  await transport.enableStatusNotifications();
 
   // Map density 1-8 to M04 range 0x00-0x0F (default 0x04)
   const m04Density = Math.round((density / 8) * 15);
@@ -891,16 +892,24 @@ async function printM04(transport, data, widthBytes, heightLines, density, feed,
 
   // Step 5: M04-specific raster header (proper 16-bit LE width/height)
   console.log('Sending raster header...');
+  await transport.waitForCredit();
   await transport.send(M04_CMD.RASTER_HEADER(widthBytes, heightLines));
 
-  // Step 6: Send data in 256-byte chunks
-  console.log('Sending data (256-byte chunks)...');
-  const chunkSize = 256;
+  // Step 6: Send data in 240-byte chunks
+  // The M04AS accepts at most 244 bytes per write (MTU 247). Windows rejects
+  // larger writes-without-response, which would drop us to the much slower
+  // write-with-response fallback for the whole job.
+  // The printer pauses for about a second when the print head starts and then
+  // consumes ~8 KB/s, so wait for its go-ahead instead of using a fixed delay.
+  // Without flow control, 150ms per chunk stays within its 7-write allowance.
+  console.log('Sending data (240-byte chunks)...');
+  const chunkSize = 240;
 
   for (let i = 0; i < data.length; i += chunkSize) {
     const chunk = data.slice(i, Math.min(i + chunkSize, data.length));
+    const hasFlowControl = await transport.waitForCredit();
     await transport.send(chunk);
-    await transport.delay(20);
+    if (!hasFlowControl) await transport.delay(150);
 
     if (onProgress) {
       const progress = Math.round((i + chunk.length) / data.length * 100);
@@ -913,10 +922,12 @@ async function printM04(transport, data, widthBytes, heightLines, density, feed,
   const feedCount = Math.max(1, Math.round(feed / 16));
   console.log(`Sending feed (${feedCount} lines)...`);
   for (let i = 0; i < feedCount; i++) {
+    await transport.waitForCredit();
     await transport.send(M04_CMD.FEED);
     await transport.delay(30);
   }
-  await transport.delay(500);
+  // The head finishes about 1.2s after the last data is consumed
+  await transport.delay(1500);
 
   console.log('Print complete!');
 }

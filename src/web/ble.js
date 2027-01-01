@@ -10,6 +10,9 @@
 
 import { BLE } from './constants.js';
 
+// M04-series printers send status replies here instead of on the notify characteristic
+const STATUS_CHAR_UUID = 0xff01;
+
 // Printer query commands (format: [0x1F, 0x11, X])
 const QUERY_COMMANDS = {
   battery: [0x1F, 0x11, 0x08],
@@ -37,6 +40,9 @@ export class BLETransport {
     this.onDisconnect = null;
     this.onPrinterInfo = null; // Callback for printer info updates
     this._useWriteWithResponse = false; // Some devices need writeValue instead of writeValueWithoutResponse
+    this._credits = null; // Writes the printer can still accept (null = printer hasn't announced any)
+    this._creditWaiter = null;
+    this._statusChar = null; // Extra status channel, see enableStatusNotifications()
     this.printerInfo = {
       battery: null,
       paper: null,
@@ -253,6 +259,7 @@ export class BLETransport {
         }
         this.notifyChar = null;
         this._notificationHandler = null;
+        this._creditWaiter?.(); // Let a waiting print job notice the disconnect
         if (this.onDisconnect) this.onDisconnect();
       });
       this.device._hasDisconnectHandler = true;
@@ -264,6 +271,8 @@ export class BLETransport {
     this.service = null;
     this.writeChar = null;
     this.notifyChar = null;
+    this._credits = null;
+    this._statusChar = null;
 
     console.log('Connecting GATT...');
     this.server = await this.device.gatt.connect();
@@ -391,6 +400,8 @@ export class BLETransport {
       buffer = new Uint8Array(data).buffer;
     }
 
+    if (this._credits !== null) this._credits--;
+
     // Use the appropriate write method based on characteristic properties
     if (this._useWriteWithResponse) {
       await this.writeChar.writeValue(buffer);
@@ -404,6 +415,55 @@ export class BLETransport {
         await this.writeChar.writeValue(buffer);
       }
     }
+  }
+
+  /**
+   * Also listen on the status characteristic (M04-series only).
+   *
+   * The M04AS sends status replies there rather than on the notify
+   * characteristic, and often stops accepting data when printing starts if
+   * nobody is listening. Safe to call more than once.
+   */
+  async enableStatusNotifications() {
+    if (this._statusChar || !this.service || !this._notificationHandler) return;
+    try {
+      const statusChar = await this.service.getCharacteristic(STATUS_CHAR_UUID);
+      statusChar.addEventListener('characteristicvaluechanged', this._notificationHandler);
+      await statusChar.startNotifications();
+      this._statusChar = statusChar;
+      console.log('Status notifications enabled');
+    } catch (e) {
+      console.warn('Status notifications not available:', e.message);
+    }
+  }
+
+  /**
+   * Wait until the printer can accept another write.
+   *
+   * Some printers (seen on the M04AS) grant credits via `01 <n>` notifications:
+   * 7 on connect, then 1 back per write consumed.
+   *
+   * @param {number} timeout - Maximum time to wait in ms
+   * @returns {Promise<boolean>} False if the printer doesn't announce credits
+   */
+  async waitForCredit(timeout = 8000) {
+    if (this._credits === null) return false;
+    const deadline = Date.now() + timeout;
+    while (this._credits <= 0 && this.isConnected()) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        throw new Error('Printer stopped accepting data. Turn it off and on, then try again.');
+      }
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, remaining);
+        this._creditWaiter = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      this._creditWaiter = null;
+    }
+    return true;
   }
 
   /**
@@ -577,7 +637,9 @@ export class BLETransport {
 
     // Handle special result/printer type responses (2-3 bytes)
     if (data.length === 2 && data[0] === 0x01) {
-      console.log('Result:', data[1]);
+      // Flow control: the printer can accept this many more writes
+      this._credits = (this._credits ?? 0) + data[1];
+      this._creditWaiter?.();
       return;
     }
     if (data.length === 3 && data[0] === 0x02) {

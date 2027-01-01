@@ -27,9 +27,9 @@ python3 -m http.server 8080
 
 ## Features
 
-**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code128, EAN-13, UPC-A, Code39), QR codes, and shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills.
+**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code128, EAN-13, UPC-A, Code39), QR codes (plain text, URL, email, phone, SMS, Wi-Fi, vCard/MECARD contact, location), shapes (rectangle, ellipse, triangle, diamond, pentagon, hexagon, octagon, star, line) with solid, dithered grayscale, and stroke fills, plus a built-in symbol library and corner ornaments.
 
-**Editing** - Drag to move, corner/edge resize handles, rotation. Multi-select (Shift+click), grouping (Ctrl/Cmd+G), undo/redo, keyboard nudge, layer ordering, clipboard image paste (Ctrl/Cmd+V).
+**Editing** - Drag to move, corner/edge resize handles, rotation. Multi-select (Shift+click), grouping (Ctrl/Cmd+G), undo/redo, keyboard nudge, layer ordering with a layers list, a grid splitter that adds cut lines for equal pieces, clipboard image paste (Ctrl/Cmd+V).
 
 **Label Sizes** - Preset sizes for each printer type, round labels, custom dimensions. Auto-switches based on connected printer. Multi-label rolls with clone or individual zone modes.
 
@@ -40,6 +40,8 @@ python3 -m http.server 8080
 **Print Preview** - Toggle dither preview to see exact thermal print output before printing.
 
 **Export** - Save/load designs to browser storage, export/import as JSON, export to PDF or PNG.
+
+**Appearance** - Light theme plus four dark themes (Material Dark, OLED Dark, Dracula, Nord). The label preview always stays white with black ink.
 
 **Mobile** - Full-featured touch UI with pinch-to-zoom, two-finger pan, slide-up property panels, and complete feature parity with desktop.
 
@@ -177,7 +179,7 @@ Protocol research and inspiration:
 - [yaddran/thermal-print](https://github.com/yaddran/thermal-print) - Printer status query commands
 - [ooki1jp](https://github.com/vivier/phomemo-tools/issues/27#issuecomment-3850158579) - M04AS/M04S protocol reverse-engineering
 
-Libraries: [JsBarcode](https://github.com/lindell/JsBarcode), [QRCode.js](https://github.com/davidshimjs/qrcodejs), [jsPDF](https://github.com/parallax/jsPDF)
+Libraries: [JsBarcode](https://github.com/lindell/JsBarcode), [QRCode.js](https://github.com/davidshimjs/qrcodejs), [jsPDF](https://github.com/parallax/jsPDF). Symbol icons: [Material Symbols](https://fonts.google.com/icons) (Apache 2.0, see NOTICE.md)
 
 ## Support the Project
 

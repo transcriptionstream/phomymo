@@ -23,7 +23,7 @@ Open [phomymo.affordablemagic.net](https://phomymo.affordablemagic.net) in Chrom
 
 The interface has three main areas:
 
-- **Toolbar** (top) - Buttons to add elements, undo/redo, arrange layers, save/load, and export
+- **Toolbar** (top) - Buttons to add elements, undo/redo, arrange layers, save/load, and export. The **Layers** button at the end lists every element on the label
 - **Canvas** (center) - Your label design area with zoom controls
 - **Properties Panel** (right) - Edit the selected element's properties
 
@@ -36,6 +36,16 @@ The interface has three main areas:
 3. The app auto-detects your printer model and configures the correct settings
 
 You can also use **USB** for PM-241 shipping label printers by switching the connection type dropdown.
+
+### Appearance
+
+Click the **sun icon** in the top bar (or **Appearance** in the mobile menu) to choose a color theme: Light, Material Dark, OLED Dark, Dracula, or Nord. Your choice is remembered in your browser.
+
+![Appearance picker](screenshots/01-getting-started/03-appearance-picker.png)
+
+Themes only change the app's own colors. The label stays white with black ink in every theme, because it shows what will actually print.
+
+![Dark theme](screenshots/01-getting-started/04-dark-theme.png)
 
 ---
 
@@ -57,15 +67,15 @@ Click **Barcode** to add a barcode. The default format is Code 128 - change it i
 
 ### QR Codes
 
-Click **QR** to add a QR code. Enter any text or URL in the properties panel.
+Click **QR** to add a QR code. Enter any text or URL in the properties panel, or pick a type such as Wi-Fi or Contact to fill in a form instead (see [QR Code Properties](#qr-code-properties)).
 
 ![QR code added](screenshots/02-adding-elements/03-qr-element-added.png)
 
 ### Shapes
 
-Click **Shape** to open the shape menu, then pick from rectangle, ellipse, triangle, or line.
+Click **Shape** to open the shape picker, then pick from rectangle, square, ellipse, circle, triangle, diamond, pentagon, hexagon, octagon, star, or line. Press **Esc** or click outside the picker to close it without adding anything.
 
-![Shape dropdown](screenshots/02-adding-elements/04-shape-dropdown.png)
+![Shape picker](screenshots/02-adding-elements/04-shape-picker-modal.png)
 
 ![Rectangle added](screenshots/02-adding-elements/05-rectangle-element-added.png)
 
@@ -75,11 +85,41 @@ Click **Image** to import a picture from your device. Images can be scaled, crop
 
 ![Image added](screenshots/02-adding-elements/06-image-element-added.png)
 
+### Symbols
+
+Click **Symbols** to add a ready-made icon such as a star, heart, warning sign, or paw print. Symbols are placed as images, so you can move, resize, and rotate them like any picture, and they stay sharp at any size.
+
+![Symbol picker](screenshots/02-adding-elements/08-symbol-picker.png)
+
+### Ornaments
+
+Click **Ornaments** to add a decorative corner piece: bracket, dot border, diamond border, vine, or laurel sprig. Each one is drawn for the top-left corner - rotate it by 90, 180, or 270 degrees to fit another corner.
+
+![Ornament picker](screenshots/02-adding-elements/09-ornament-picker.png)
+
+### Splitting a Label into a Grid
+
+Click **Grid** to add divider lines that split the label into equal pieces, for example to cut one 40x30mm label into four 20x15mm ones. Enter the number of rows and columns (up to 20 each). The note in the dialog shows how many pieces you get and how big each one is.
+
+Set **Gap between pieces** above 0 to leave a blank margin between pieces: each divider then becomes two lines, and the pieces shrink so they all stay the same size.
+
+![Grid dialog](screenshots/02-adding-elements/10-grid-dialog.png)
+
+The lines are added as one group, so they move and delete together. Use **Ungroup** if you want to change a single line.
+
+![Grid lines added](screenshots/02-adding-elements/11-grid-lines-added.png)
+
 ### Multiple Elements
 
 You can add as many elements as you need. Use the layer buttons (Raise/Lower) to control which elements appear on top.
 
 ![All elements](screenshots/02-adding-elements/07-all-elements-on-canvas.png)
+
+### Layers
+
+Click **Layers** to see every element on the label, with the top-most one first. Click a row to select that element, or use the arrows on the right of a row to move it one step up or down the stack. On mobile, open the menu and choose **Layers**.
+
+![Layers list](screenshots/02-adding-elements/12-layers-list.png)
 
 ---
 
@@ -113,9 +153,25 @@ Enter the data to encode. The QR code auto-sizes based on content length.
 
 ![QR modified](screenshots/03-element-properties/06-qr-properties-modified.png)
 
+Use the **Type** dropdown to build common kinds of QR code from a form instead of typing the data by hand:
+
+- **Text / URL (plain)** - Whatever you type in the Data box
+- **Website URL** - A web address (`https://` is added if you leave it off)
+- **Email** - Opens a new message with the recipient, subject, and text filled in
+- **Phone number** - Dials the number
+- **SMS** - Starts a text message to a number
+- **Wi-Fi network** - Lets a phone join a network from its name, security type, and password
+- **Contact (vCard)** - A contact card with name, phone, email, organization, and website. Click **Import from .vcf file** to fill the form from an exported contact
+- **Contact (simple)** - A shorter contact card with name, phone, and email, which makes a smaller code
+- **Location** - A map position from latitude and longitude
+
+![Wi-Fi QR code](screenshots/03-element-properties/10-qr-wifi-type.png)
+
+The Data box shows the text the form produces. Typing in the Data box yourself switches the code back to plain text and keeps what was there.
+
 ### Shape Properties
 
-Choose the shape type, fill style (solid, dithered grayscale, or none), stroke color, stroke width, and corner radius (rectangles only).
+Choose the shape type, fill style (solid, dithered grayscale, or none), stroke color, stroke width, and corner radius (rectangles only). You can change a shape to any other type here without re-adding it.
 
 ![Shape properties](screenshots/03-element-properties/07-shape-properties-panel.png)
 

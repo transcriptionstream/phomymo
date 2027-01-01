@@ -209,7 +209,8 @@ alt="App loaded" />
 <p>The interface has three main areas:</p>
 <ul>
 <li><strong>Toolbar</strong> (top) - Buttons to add elements, undo/redo,
-arrange layers, save/load, and export</li>
+arrange layers, save/load, and export. The <strong>Layers</strong>
+button at the end lists every element on the label</li>
 <li><strong>Canvas</strong> (center) - Your label design area with zoom
 controls</li>
 <li><strong>Properties Panel</strong> (right) - Edit the selected
@@ -229,6 +230,23 @@ settings</li>
 </ol>
 <p>You can also use <strong>USB</strong> for PM-241 shipping label
 printers by switching the connection type dropdown.</p>
+<h3 id="appearance">Appearance</h3>
+<p>Click the <strong>sun icon</strong> in the top bar (or
+<strong>Appearance</strong> in the mobile menu) to choose a color theme:
+Light, Material Dark, OLED Dark, Dracula, or Nord. Your choice is
+remembered in your browser.</p>
+<figure>
+<img src="screenshots/01-getting-started/03-appearance-picker.png"
+alt="Appearance picker" />
+<figcaption aria-hidden="true">Appearance picker</figcaption>
+</figure>
+<p>Themes only change the app’s own colors. The label stays white with
+black ink in every theme, because it shows what will actually print.</p>
+<figure>
+<img src="screenshots/01-getting-started/04-dark-theme.png"
+alt="Dark theme" />
+<figcaption aria-hidden="true">Dark theme</figcaption>
+</figure>
 <hr />
 <h2 id="adding-elements">Adding Elements</h2>
 <p>Use the toolbar buttons to add elements to your label. Each element
@@ -251,19 +269,23 @@ alt="Barcode added" />
 </figure>
 <h3 id="qr-codes">QR Codes</h3>
 <p>Click <strong>QR</strong> to add a QR code. Enter any text or URL in
-the properties panel.</p>
+the properties panel, or pick a type such as Wi-Fi or Contact to fill in
+a form instead (see <a href="#qr-code-properties">QR Code
+Properties</a>).</p>
 <figure>
 <img src="screenshots/02-adding-elements/03-qr-element-added.png"
 alt="QR code added" />
 <figcaption aria-hidden="true">QR code added</figcaption>
 </figure>
 <h3 id="shapes">Shapes</h3>
-<p>Click <strong>Shape</strong> to open the shape menu, then pick from
-rectangle, ellipse, triangle, or line.</p>
+<p>Click <strong>Shape</strong> to open the shape picker, then pick from
+rectangle, square, ellipse, circle, triangle, diamond, pentagon,
+hexagon, octagon, star, or line. Press <strong>Esc</strong> or click
+outside the picker to close it without adding anything.</p>
 <figure>
-<img src="screenshots/02-adding-elements/04-shape-dropdown.png"
-alt="Shape dropdown" />
-<figcaption aria-hidden="true">Shape dropdown</figcaption>
+<img src="screenshots/02-adding-elements/04-shape-picker-modal.png"
+alt="Shape picker" />
+<figcaption aria-hidden="true">Shape picker</figcaption>
 </figure>
 <figure>
 <img src="screenshots/02-adding-elements/05-rectangle-element-added.png"
@@ -278,6 +300,48 @@ Images can be scaled, cropped, and dithered for thermal printing.</p>
 alt="Image added" />
 <figcaption aria-hidden="true">Image added</figcaption>
 </figure>
+<h3 id="symbols">Symbols</h3>
+<p>Click <strong>Symbols</strong> to add a ready-made icon such as a
+star, heart, warning sign, or paw print. Symbols are placed as images,
+so you can move, resize, and rotate them like any picture, and they stay
+sharp at any size.</p>
+<figure>
+<img src="screenshots/02-adding-elements/08-symbol-picker.png"
+alt="Symbol picker" />
+<figcaption aria-hidden="true">Symbol picker</figcaption>
+</figure>
+<h3 id="ornaments">Ornaments</h3>
+<p>Click <strong>Ornaments</strong> to add a decorative corner piece:
+bracket, dot border, diamond border, vine, or laurel sprig. Each one is
+drawn for the top-left corner - rotate it by 90, 180, or 270 degrees to
+fit another corner.</p>
+<figure>
+<img src="screenshots/02-adding-elements/09-ornament-picker.png"
+alt="Ornament picker" />
+<figcaption aria-hidden="true">Ornament picker</figcaption>
+</figure>
+<h3 id="splitting-a-label-into-a-grid">Splitting a Label into a
+Grid</h3>
+<p>Click <strong>Grid</strong> to add divider lines that split the label
+into equal pieces, for example to cut one 40x30mm label into four
+20x15mm ones. Enter the number of rows and columns (up to 20 each). The
+note in the dialog shows how many pieces you get and how big each one
+is.</p>
+<p>Set <strong>Gap between pieces</strong> above 0 to leave a blank
+margin between pieces: each divider then becomes two lines, and the
+pieces shrink so they all stay the same size.</p>
+<figure>
+<img src="screenshots/02-adding-elements/10-grid-dialog.png"
+alt="Grid dialog" />
+<figcaption aria-hidden="true">Grid dialog</figcaption>
+</figure>
+<p>The lines are added as one group, so they move and delete together.
+Use <strong>Ungroup</strong> if you want to change a single line.</p>
+<figure>
+<img src="screenshots/02-adding-elements/11-grid-lines-added.png"
+alt="Grid lines added" />
+<figcaption aria-hidden="true">Grid lines added</figcaption>
+</figure>
 <h3 id="multiple-elements">Multiple Elements</h3>
 <p>You can add as many elements as you need. Use the layer buttons
 (Raise/Lower) to control which elements appear on top.</p>
@@ -285,6 +349,16 @@ alt="Image added" />
 <img src="screenshots/02-adding-elements/07-all-elements-on-canvas.png"
 alt="All elements" />
 <figcaption aria-hidden="true">All elements</figcaption>
+</figure>
+<h3 id="layers">Layers</h3>
+<p>Click <strong>Layers</strong> to see every element on the label, with
+the top-most one first. Click a row to select that element, or use the
+arrows on the right of a row to move it one step up or down the stack.
+On mobile, open the menu and choose <strong>Layers</strong>.</p>
+<figure>
+<img src="screenshots/02-adding-elements/12-layers-list.png"
+alt="Layers list" />
+<figcaption aria-hidden="true">Layers list</figcaption>
 </figure>
 <hr />
 <h2 id="element-properties">Element Properties</h2>
@@ -337,10 +411,39 @@ src="screenshots/03-element-properties/06-qr-properties-modified.png"
 alt="QR modified" />
 <figcaption aria-hidden="true">QR modified</figcaption>
 </figure>
+<p>Use the <strong>Type</strong> dropdown to build common kinds of QR
+code from a form instead of typing the data by hand:</p>
+<ul>
+<li><strong>Text / URL (plain)</strong> - Whatever you type in the Data
+box</li>
+<li><strong>Website URL</strong> - A web address (<code>https://</code>
+is added if you leave it off)</li>
+<li><strong>Email</strong> - Opens a new message with the recipient,
+subject, and text filled in</li>
+<li><strong>Phone number</strong> - Dials the number</li>
+<li><strong>SMS</strong> - Starts a text message to a number</li>
+<li><strong>Wi-Fi network</strong> - Lets a phone join a network from
+its name, security type, and password</li>
+<li><strong>Contact (vCard)</strong> - A contact card with name, phone,
+email, organization, and website. Click <strong>Import from .vcf
+file</strong> to fill the form from an exported contact</li>
+<li><strong>Contact (simple)</strong> - A shorter contact card with
+name, phone, and email, which makes a smaller code</li>
+<li><strong>Location</strong> - A map position from latitude and
+longitude</li>
+</ul>
+<figure>
+<img src="screenshots/03-element-properties/10-qr-wifi-type.png"
+alt="Wi-Fi QR code" />
+<figcaption aria-hidden="true">Wi-Fi QR code</figcaption>
+</figure>
+<p>The Data box shows the text the form produces. Typing in the Data box
+yourself switches the code back to plain text and keeps what was
+there.</p>
 <h3 id="shape-properties">Shape Properties</h3>
 <p>Choose the shape type, fill style (solid, dithered grayscale, or
-none), stroke color, stroke width, and corner radius (rectangles
-only).</p>
+none), stroke color, stroke width, and corner radius (rectangles only).
+You can change a shape to any other type here without re-adding it.</p>
 <figure>
 <img
 src="screenshots/03-element-properties/07-shape-properties-panel.png"

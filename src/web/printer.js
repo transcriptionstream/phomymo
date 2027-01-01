@@ -453,7 +453,9 @@ export function isTapePrinter(deviceName, modelOverride = 'auto') {
 }
 
 export function isPM241Printer(deviceName, modelOverride = 'auto') {
-  return _resolveConfig(deviceName, modelOverride).protocol === 'tspl';
+  // TSPL printers with M-series labels (M128) use the standard label sizes, not shipping sizes
+  const { protocol, definition } = _resolveConfig(deviceName, modelOverride);
+  return protocol === 'tspl' && definition?.labelPresets !== 'm-series';
 }
 
 export function isTSPLPrinter(deviceName, modelOverride = 'auto') {
@@ -645,7 +647,9 @@ export async function print(transport, rasterData, options = {}) {
     const gapMm = tsplDef?.tsplGapMm ?? 3;
     const offsetMm = tsplDef?.tsplOffsetMm ?? -3;
     const sendEnd = tsplDef?.tsplSendEnd ?? true;
-    await printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress, gapMm, offsetMm, sendEnd);
+    const speed = tsplDef?.tsplSpeed === undefined ? 4 : tsplDef.tsplSpeed;
+    const chunkSize = tsplDef?.tsplChunkSize ?? 512;
+    await printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress, gapMm, offsetMm, sendEnd, speed, chunkSize);
   } else if (isP12 && isBLE) {
     // P12 uses its own protocol with proprietary init sequence
     await printP12(transport, data, widthBytes, heightLines, density, onProgress);
@@ -1097,7 +1101,7 @@ async function printUSB(transport, data, widthBytes, heightLines, density, feed,
  * gapMm/offsetMm are printer-specific (D520 BLE capture showed GAP 4.6mm/OFFSET 0mm,
  * vs PM-241's GAP 3mm/OFFSET -3mm) - passed in per printer definition.
  */
-async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress, gapMm = 3, offsetMm = -3, sendEnd = true) {
+async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress, gapMm = 3, offsetMm = -3, sendEnd = true, speed = 4, chunkSize = 512) {
   console.log('Using TSPL protocol...');
   console.log(`Label size: ${labelWidthMm}mm x ${labelHeightMm}mm`);
   console.log(`Raster: ${widthBytes} bytes wide x ${heightLines} rows`);
@@ -1125,9 +1129,11 @@ async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm,
   await transport.send(TSPL.DENSITY(tsplDensity));
   await transport.delay(50);
 
-  // SPEED command (use moderate speed)
-  await transport.send(TSPL.SPEED(4));
-  await transport.delay(50);
+  // SPEED command (moderate speed by default, null keeps the printer's own default)
+  if (speed !== null) {
+    await transport.send(TSPL.SPEED(speed));
+    await transport.delay(50);
+  }
 
   // DIRECTION command (normal direction)
   await transport.send(TSPL.DIRECTION(0));
@@ -1150,7 +1156,6 @@ async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm,
 
   // Send binary bitmap data in chunks
   console.log('Sending bitmap data...');
-  const chunkSize = 512;
 
   for (let i = 0; i < invertedData.length; i += chunkSize) {
     const chunk = invertedData.slice(i, Math.min(i + chunkSize, invertedData.length));

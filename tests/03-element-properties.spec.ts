@@ -63,6 +63,28 @@ test.describe.serial('Element Properties', () => {
     await screenshot(page, CH, 6, 'qr-properties-modified');
   });
 
+  test('QR code types', async ({ page }) => {
+    await page.click('#add-qr');
+    await page.waitForTimeout(300);
+
+    await page.locator('#prop-qr-data').fill('https://phomymo.affordablemagic.net');
+    await page.locator('#prop-qr-data').dispatchEvent('input');
+
+    // Switching type keeps a plain-text URL, and switching back keeps the data
+    await page.locator('#prop-qr-type').selectOption('url');
+    await expect(page.locator('#desktop-qrfield-url')).toHaveValue('https://phomymo.affordablemagic.net');
+    await page.locator('#prop-qr-type').selectOption('text');
+    await expect(page.locator('#prop-qr-data')).toHaveValue('https://phomymo.affordablemagic.net');
+
+    await page.locator('#prop-qr-type').selectOption('wifi');
+    await page.locator('#desktop-qrfield-ssid').fill('Workshop');
+    await page.locator('#desktop-qrfield-password').fill('label;maker');
+    await page.waitForTimeout(300);
+
+    await expect(page.locator('#prop-qr-data')).toHaveValue('WIFI:T:WPA;S:Workshop;P:label\\;maker;;');
+    await screenshot(page, CH, 10, 'qr-wifi-type');
+  });
+
   test('shape element properties', async ({ page }) => {
     await page.click('#add-shape-btn');
     await page.click('button[data-shape="ellipse"]');

@@ -236,6 +236,12 @@ export class BLETransport {
     // Setup disconnect handler (only once per device)
     if (!this.device._hasDisconnectHandler) {
       this.device.addEventListener('gattserverdisconnected', () => {
+        // A link dropped during connectGATT() can report after we've already
+        // reconnected - don't tear down the new, working connection
+        if (this.device?.gatt?.connected) {
+          console.log('Ignoring stale disconnect event');
+          return;
+        }
         console.log('Disconnected');
         this.connected = false;
         this.server = null;
@@ -305,19 +311,34 @@ export class BLETransport {
       console.log('Device requires writeValue (with response)');
     }
 
-    try {
-      this.notifyChar = await this.service.getCharacteristic(BLE.NOTIFY_CHAR_UUID);
-      await this.notifyChar.startNotifications();
+    if (this.device._skipNotifications) {
+      console.log('Skipping notifications for this device (previous attempt dropped the connection)');
+    } else {
+      try {
+        this.notifyChar = await this.service.getCharacteristic(BLE.NOTIFY_CHAR_UUID);
+        await this.notifyChar.startNotifications();
 
-      // Set up notification handler (store reference for cleanup)
-      this._notificationHandler = (event) => {
-        this.handleNotification(event);
-      };
-      this.notifyChar.addEventListener('characteristicvaluechanged', this._notificationHandler);
+        // Set up notification handler (store reference for cleanup)
+        this._notificationHandler = (event) => {
+          this.handleNotification(event);
+        };
+        this.notifyChar.addEventListener('characteristicvaluechanged', this._notificationHandler);
 
-      console.log('Notifications enabled');
-    } catch (e) {
-      console.warn('Notifications not available:', e.message);
+        console.log('Notifications enabled');
+      } catch (e) {
+        this.notifyChar = null;
+        console.warn('Notifications not available:', e.message);
+
+        // On Windows, enabling notifications on an unbonded printer (e.g. D30)
+        // can drop the GATT link entirely. Give the stack a moment to report it,
+        // then reconnect without notifications rather than reporting a dead link.
+        await this.delay(300);
+        if (!this.device.gatt.connected) {
+          console.warn('Enabling notifications dropped the connection (known Windows issue with unbonded printers). Reconnecting without notifications...');
+          this.device._skipNotifications = true;
+          return this.connectGATT();
+        }
+      }
     }
 
     this.connected = true;
@@ -413,6 +434,66 @@ export class BLETransport {
       };
 
       this.notifyChar.addEventListener('characteristicvaluechanged', handler);
+    });
+  }
+
+  /**
+   * Wait for the printer to finish the current print job.
+   *
+   * M-series printers report `1A 0F 0C` when the page is complete and
+   * `1A 0B B8` when the job is cancelled/rejected. Waiting for this is
+   * important: starting the next job before the printer is done can
+   * desynchronise its raster parser and make it feed without printing.
+   *
+   * @param {number} timeout - Maximum time to wait in ms
+   * @returns {Promise<'complete'|'cancelled'|'timeout'>}
+   */
+  async waitForPrintComplete(timeout = 30000) {
+    const notifyChar = this.notifyChar;
+    if (!notifyChar) {
+      // No notifications (e.g. some Android Chrome stacks). Fall back to a
+      // conservative delay so the caller still does not start the next job
+      // while the printer is busy.
+      await this.delay(timeout);
+      return 'timeout';
+    }
+
+    return new Promise((resolve) => {
+      let buffer = [];
+      let timer = null;
+      let handler = null;
+
+      const cleanup = () => {
+        if (timer) clearTimeout(timer);
+        notifyChar.removeEventListener('characteristicvaluechanged', handler);
+      };
+
+      const finish = (result) => {
+        cleanup();
+        resolve(result);
+      };
+
+      timer = setTimeout(() => finish('timeout'), timeout);
+
+      handler = (event) => {
+        buffer.push(...new Uint8Array(event.target.value.buffer));
+
+        for (let i = 0; i + 2 < buffer.length; i++) {
+          if (buffer[i] === 0x1a && buffer[i + 1] === 0x0f && buffer[i + 2] === 0x0c) {
+            finish('complete');
+            return;
+          }
+          if (buffer[i] === 0x1a && buffer[i + 1] === 0x0b && buffer[i + 2] === 0xb8) {
+            finish('cancelled');
+            return;
+          }
+        }
+
+        // Keep only the tail in case a frame is split across notifications.
+        if (buffer.length > 64) buffer = buffer.slice(-64);
+      };
+
+      notifyChar.addEventListener('characteristicvaluechanged', handler);
     });
   }
 
@@ -655,6 +736,12 @@ export class BLETransport {
   async queryAll() {
     if (!this.isConnected()) {
       throw new Error('Not connected');
+    }
+
+    // Replies arrive via notifications - without them, queries are just extra writes
+    if (!this.notifyChar) {
+      console.log('Skipping printer info query (notifications not available)');
+      return;
     }
 
     console.log('Querying all printer info...');

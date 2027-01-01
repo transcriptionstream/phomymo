@@ -140,6 +140,7 @@ export function getAvailableLabelPresets() {
     { value: 'd-series', label: 'D-series (small labels)' },
     { value: 'tape', label: 'Tape (continuous tape)' },
     { value: 'pm241', label: 'PM-241 (shipping labels)' },
+    { value: 'd520', label: 'D520 (small square/TSPL labels)' },
   ];
 }
 
@@ -335,6 +336,11 @@ const P12_CMD = {
     new Uint8Array([0x1f, 0x11, 0x19]),
     new Uint8Array([0x1f, 0x11, 0x07]),
   ],
+  // P12 print density: 1F 11 02 nn (nn = 1 light ... 4 very dark).
+  // Captured from Print Master, which sends it before each print once a print
+  // quality is selected. Without it the printer uses a faint default after
+  // power-on; the setting persists until power-off (see issue #45).
+  DENSITY: (level) => new Uint8Array([0x1f, 0x11, 0x02, level]),
   // P12 print header: ESC @ + GS v 0 + dimensions
   HEADER: (widthBytes, rows) => new Uint8Array([
     0x1b, 0x40,           // ESC @ - Initialize
@@ -360,14 +366,17 @@ const TSPL = {
   // Set gap between labels (0 for continuous)
   GAP: (gapMm) => new TextEncoder().encode(`GAP ${gapMm} mm, 0 mm\r\n`),
 
+  // Vertical offset of the print start position
+  OFFSET: (offsetMm) => new TextEncoder().encode(`OFFSET ${offsetMm} mm\r\n`),
+
   // Set print density (0-15)
   DENSITY: (level) => new TextEncoder().encode(`DENSITY ${level}\r\n`),
 
   // Set print speed (1-10)
   SPEED: (speed) => new TextEncoder().encode(`SPEED ${speed}\r\n`),
 
-  // Set print direction (0=normal, 1=reversed)
-  DIRECTION: (dir) => new TextEncoder().encode(`DIRECTION ${dir}\r\n`),
+  // Set print direction (0=normal, 1=reversed); mirror: 0=normal, 1=mirrored
+  DIRECTION: (dir, mirror = 0) => new TextEncoder().encode(`DIRECTION ${dir},${mirror}\r\n`),
 
   // Clear image buffer
   CLS: () => new TextEncoder().encode('CLS\r\n'),
@@ -628,14 +637,18 @@ export async function print(transport, rasterData, options = {}) {
   console.log(`Transport: ${isBLE ? 'BLE' : 'USB'}, Density: ${density}, Feed: ${feed}`);
 
   if (isTSPL) {
-    // TSPL protocol for shipping label printers (PM-241, etc.)
+    // TSPL protocol for shipping label printers (PM-241, D520, etc.)
     // Get label dimensions in mm from raster data
     const labelWidthMm = Math.round(widthBytes * 8 / 8); // 8 dots/mm at 203 DPI
     const labelHeightMm = Math.round(heightLines / 8);
-    await printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress);
+    const tsplDef = _resolveConfig(deviceName, printerModel).definition;
+    const gapMm = tsplDef?.tsplGapMm ?? 3;
+    const offsetMm = tsplDef?.tsplOffsetMm ?? -3;
+    const sendEnd = tsplDef?.tsplSendEnd ?? true;
+    await printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress, gapMm, offsetMm, sendEnd);
   } else if (isP12 && isBLE) {
     // P12 uses its own protocol with proprietary init sequence
-    await printP12(transport, data, widthBytes, heightLines, onProgress);
+    await printP12(transport, data, widthBytes, heightLines, density, onProgress);
   } else if (isDSeries && isBLE) {
     // D-series (D30, D110, etc.)
     await printDSeries(transport, data, widthBytes, heightLines, onProgress, density, continuous, feed);
@@ -723,10 +736,18 @@ async function printDSeries(transport, data, widthBytes, heightLines, onProgress
 }
 
 /**
+ * Map phomymo density (1-8) to the P12's four density levels (1-4)
+ * 1-2 -> 1 (light), 3-4 -> 2, 5-6 -> 3, 7-8 -> 4 (very dark)
+ */
+function p12DensityLevel(density) {
+  return Math.min(4, Math.max(1, Math.ceil(density / 2)));
+}
+
+/**
  * Print via BLE for P12-series printers (P12, P12 Pro)
  * Continuous tape printer - uses proprietary init sequence to fix print positioning
  */
-async function printP12(transport, data, widthBytes, heightLines, onProgress) {
+async function printP12(transport, data, widthBytes, heightLines, density, onProgress) {
   console.log('Using P12-series protocol...');
   console.log(`Input: ${widthBytes} bytes wide x ${heightLines} rows (${data.length} bytes)`);
 
@@ -747,6 +768,12 @@ async function printP12(transport, data, widthBytes, heightLines, onProgress) {
       await transport.delay(100); // Fallback delay if no waitForResponse
     }
   }
+
+  // Set print density (P12 ignores ESC 7 / generic density commands)
+  const level = p12DensityLevel(density);
+  console.log(`Setting P12 density level ${level} (from density ${density})...`);
+  await transport.send(P12_CMD.DENSITY(level));
+  await transport.delay(50);
 
   // Send P12 header (ESC @ + GS v 0 + dimensions)
   console.log('Sending P12 header...');
@@ -944,6 +971,26 @@ async function printM110(transport, data, widthBytes, heightLines, density, onPr
   await transport.delay(300);
   console.log('Sending footer...');
   await transport.send(M110_CMD.FOOTER);
+
+  // Wait for the printer to finish this page before returning. If we return
+  // (and the caller starts another copy/print) while the printer is still
+  // printing or feeding to the next gap, the new header can desynchronise the
+  // raster parser. The printer then interprets image bytes as commands (0x0A
+  // is a line feed) and feeds without printing.
+  const printTimeMs = Math.max(2500, Math.ceil(heightLines / 150 * 1000) + 1500);
+  if (typeof transport.waitForPrintComplete === 'function') {
+    const result = await transport.waitForPrintComplete(printTimeMs);
+    if (result === 'timeout') {
+      console.warn(`Printer did not confirm completion within ${printTimeMs}ms`);
+    } else if (result === 'cancelled') {
+      console.warn('Printer reported the print job was cancelled');
+    }
+  } else {
+    // USB or older transports: use the conservative timing estimate.
+    await transport.delay(printTimeMs);
+  }
+
+  // Small settle delay so the printer is fully idle before the next job.
   await transport.delay(500);
 
   console.log('Print complete!');
@@ -1044,10 +1091,13 @@ async function printUSB(transport, data, widthBytes, heightLines, density, feed,
 }
 
 /**
- * Print via TSPL protocol (for shipping label printers like PM-241)
- * TSPL is a text-based command language used by many Chinese thermal label printers
+ * Print via TSPL protocol (for shipping label printers like PM-241, and
+ * BLE label makers like the D520)
+ * TSPL is a text-based command language used by many Chinese thermal label printers.
+ * gapMm/offsetMm are printer-specific (D520 BLE capture showed GAP 4.6mm/OFFSET 0mm,
+ * vs PM-241's GAP 3mm/OFFSET -3mm) - passed in per printer definition.
  */
-async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress) {
+async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm, labelHeightMm, density, onProgress, gapMm = 3, offsetMm = -3, sendEnd = true) {
   console.log('Using TSPL protocol...');
   console.log(`Label size: ${labelWidthMm}mm x ${labelHeightMm}mm`);
   console.log(`Raster: ${widthBytes} bytes wide x ${heightLines} rows`);
@@ -1062,12 +1112,12 @@ async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm,
   await transport.send(TSPL.SIZE(labelWidthMm, labelHeightMm));
   await transport.delay(50);
 
-  // GAP command - gap between labels (3mm typical for die-cut labels)
-  await transport.send(TSPL.GAP(3));
+  // GAP command - gap between labels (die-cut/black-mark spacing, printer-specific)
+  await transport.send(TSPL.GAP(gapMm));
   await transport.delay(50);
 
-  // OFFSET command - shift print down to center on label (negative = down)
-  await transport.send(new TextEncoder().encode('OFFSET -3 mm\r\n'));
+  // OFFSET command - shift print start position (negative = down), printer-specific
+  await transport.send(TSPL.OFFSET(offsetMm));
   await transport.delay(50);
 
   // DENSITY command
@@ -1122,8 +1172,11 @@ async function printTSPL(transport, data, widthBytes, heightLines, labelWidthMm,
   await transport.send(TSPL.PRINT(1));
   await transport.delay(50);
 
-  // END command
-  await transport.send(TSPL.END());
+  // END command - the D520's official app never sends this (confirmed from a
+  // BLE capture), so it's opt-in per printer definition rather than assumed
+  if (sendEnd) {
+    await transport.send(TSPL.END());
+  }
 
   console.log('TSPL print complete!');
 }

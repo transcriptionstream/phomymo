@@ -5762,6 +5762,7 @@ function updateElementsList() {
         saveHistory();
         state.elements = moveUp(state.elements, id);
         render();
+        updatePropertiesPanel();
         updateElementsList();
       });
     });
@@ -5773,6 +5774,7 @@ function updateElementsList() {
         saveHistory();
         state.elements = moveDown(state.elements, id);
         render();
+        updatePropertiesPanel();
         updateElementsList();
       });
     });
@@ -8242,7 +8244,18 @@ function init() {
     e.stopPropagation();
     $('#export-dropdown').classList.add('hidden'); // Close other dropdown
     updateElementsList();
-    $('#elements-dropdown').classList.toggle('hidden');
+    const dropdown = $('#elements-dropdown');
+    dropdown.classList.toggle('hidden');
+    // The Layers button sits near the right end of the toolbar, so a
+    // left-anchored dropdown can run off-screen and hide the move buttons.
+    // Flip it to right-anchored whenever it would overflow the window.
+    dropdown.classList.add('left-0');
+    dropdown.classList.remove('right-0');
+    if (!dropdown.classList.contains('hidden') &&
+        dropdown.getBoundingClientRect().right > window.innerWidth - 8) {
+      dropdown.classList.remove('left-0');
+      dropdown.classList.add('right-0');
+    }
   });
 
   // Close dropdowns when clicking outside

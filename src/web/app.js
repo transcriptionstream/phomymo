@@ -4847,6 +4847,30 @@ function closeShapePicker() {
 }
 
 /**
+ * Close whichever picker-style modal is open (shape, symbols, ornaments,
+ * appearance, layers, grid). Returns true if one was closed, so Escape
+ * dismisses the modal instead of deselecting the element behind it.
+ */
+function closeTopPickerModal() {
+  const modals = [
+    ['#shape-picker-modal', closeShapePicker],
+    ['#symbol-picker-modal', closeSymbolPicker],
+    ['#ornament-picker-modal', closeOrnamentPicker],
+    ['#theme-picker-modal', closeThemePicker],
+    ['#layers-modal', closeLayersModal],
+    ['#grid-dialog', closeGridDialog],
+  ];
+  for (const [selector, close] of modals) {
+    const el = $(selector);
+    if (el && !el.classList.contains('hidden')) {
+      close();
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Open/close the shared symbol picker modal (desktop "Symbols" button and
  * mobile "Symbols" button both use this one modal).
  */
@@ -5939,7 +5963,7 @@ function handleKeyDown(e) {
       hideSaveDialog();
     } else if ($('#load-dialog').classList.contains('hidden') === false) {
       hideLoadDialog();
-    } else {
+    } else if (!closeTopPickerModal()) {
       deselect();
     }
   }

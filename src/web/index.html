@@ -637,7 +637,21 @@
     [data-theme] #mobile-props-panel { background-color: var(--surface-1); border-color: var(--border-default); }
     [data-theme] select,
     [data-theme] input[type="text"],
-    [data-theme] input[type="number"] { color-scheme: dark; }
+    [data-theme] input[type="number"],
+    [data-theme] textarea { color-scheme: dark; }
+    /* Form controls with no Tailwind bg-* class of their own (e.g. the
+       Text properties textarea) would otherwise keep the browser's white
+       default behind themed light text. :where() keeps specificity at the
+       bare [data-theme] level so any mapped utility class still wins. The
+       on-canvas inline editor is excluded: it sits on the white label. */
+    [data-theme] :where(textarea:not(#inline-text-editor), select,
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])) {
+      background-color: var(--surface-2); color: var(--text-primary);
+    }
+    /* Modal backdrops written as `bg-gray-900 bg-opacity-50`: the generic
+       .bg-gray-900 -> accent mapping above (meant for primary buttons)
+       would turn these into an opaque accent-coloured screen. */
+    [data-theme] .bg-gray-900.bg-opacity-50 { background-color: rgb(0 0 0 / 0.6); }
     [data-theme] ::placeholder { color: var(--text-tertiary); opacity: 1; }
     [data-theme] #status-dot-standalone,
     [data-theme] #status-dot,

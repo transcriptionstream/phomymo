@@ -4756,21 +4756,48 @@ function addShapeElement(shapeType = 'rectangle', options = {}) {
 }
 
 /**
+ * Work out the grid splitter's geometry for the current label: the size of
+ * each piece once the gaps are taken out, so every piece comes out equal.
+ * Returns null when the gaps leave no room for the pieces.
+ */
+const GRID_PX_PER_MM = 8; // same mm->px unit canvas.js uses internally
+const GRID_MAX_DIVISIONS = 20;
+
+function readGridInputs() {
+  const clamp = (v) => Math.min(GRID_MAX_DIVISIONS, Math.max(1, parseInt(v, 10) || 1));
+  return {
+    rows: clamp($('#grid-rows')?.value),
+    cols: clamp($('#grid-cols')?.value),
+    gapMm: Math.max(0, parseFloat($('#grid-gap')?.value) || 0),
+  };
+}
+
+function getGridGeometry(rows, cols, gapMm) {
+  const dims = state.renderer.getSingleLabelDimensions();
+  const gapPx = gapMm * GRID_PX_PER_MM;
+  const pieceW = (dims.width - (cols - 1) * gapPx) / cols;
+  const pieceH = (dims.height - (rows - 1) * gapPx) / rows;
+  if (pieceW <= 0 || pieceH <= 0) return null;
+  return { dims, gapPx, pieceW, pieceH };
+}
+
+/**
  * Add divider lines splitting the current label into an even rows x cols
  * grid, so a label like 40x30mm can be cut into e.g. four 20x15mm pieces
  * without guesswork. `gapMm` > 0 draws two lines per boundary (framing a
- * blank margin) instead of one, for a visible cut allowance.
+ * blank margin) instead of one, for a visible cut allowance. The lines are
+ * grouped so the grid moves and deletes as one; Ungroup to edit one line.
+ * Returns false if the gaps leave no room for the pieces.
  */
 function addGridLines(rows, cols, gapMm) {
-  const dims = state.renderer.getSingleLabelDimensions();
-  const PX_PER_MM = 8; // matches canvas.js's internal mm->px unit (not exported, see NOTES.md)
-  const gapPx = Math.max(0, gapMm) * PX_PER_MM;
-  const cellW = dims.width / cols;
-  const cellH = dims.height / rows;
+  const geometry = getGridGeometry(rows, cols, gapMm);
+  if (!geometry) return false;
+  const { dims, gapPx, pieceW, pieceH } = geometry;
   const LINE_STROKE = 1.5;
 
   saveHistory();
 
+  const lineIds = [];
   function addLine(centerX, centerY, length, vertical) {
     const width = length;
     const height = Math.max(LINE_STROKE * 2, 4);
@@ -4785,50 +4812,51 @@ function addGridLines(rows, cols, gapMm) {
       zone: state.activeZone,
     });
     state.elements.push(el);
+    lineIds.push(el.id);
   }
 
-  // Horizontal boundaries (between rows)
+  // Horizontal boundaries (between rows). Boundary i starts after i pieces
+  // and i-1 gaps; with a gap it gets a line on each side of the margin.
   for (let i = 1; i < rows; i++) {
-    const y = i * cellH;
-    if (gapPx > 0) {
-      addLine(dims.width / 2, y - gapPx / 2, dims.width, false);
-      addLine(dims.width / 2, y + gapPx / 2, dims.width, false);
-    } else {
-      addLine(dims.width / 2, y, dims.width, false);
-    }
+    const y = i * pieceH + (i - 1) * gapPx;
+    addLine(dims.width / 2, y, dims.width, false);
+    if (gapPx > 0) addLine(dims.width / 2, y + gapPx, dims.width, false);
   }
 
   // Vertical boundaries (between columns)
   for (let j = 1; j < cols; j++) {
-    const x = j * cellW;
-    if (gapPx > 0) {
-      addLine(x - gapPx / 2, dims.height / 2, dims.height, true);
-      addLine(x + gapPx / 2, dims.height / 2, dims.height, true);
-    } else {
-      addLine(x, dims.height / 2, dims.height, true);
-    }
+    const x = j * pieceW + (j - 1) * gapPx;
+    addLine(x, dims.height / 2, dims.height, true);
+    if (gapPx > 0) addLine(x + gapPx, dims.height / 2, dims.height, true);
   }
 
+  if (lineIds.length > 1) {
+    state.elements = groupElements(state.elements, lineIds).elements;
+  }
+  autoCloneIfEnabled();
+  selectElement(lineIds[0]);
   render();
-  const count = (rows - 1 + cols - 1) * (gapPx > 0 ? 2 : 1);
+  const count = lineIds.length;
   setStatus(`Added ${count} grid line${count === 1 ? '' : 's'} (${rows}×${cols})`);
+  return true;
 }
 
 /**
- * Open/close the Grid splitter dialog, and keep its cell-size preview note
+ * Open/close the Grid splitter dialog, and keep its piece-size preview note
  * in sync with the current inputs.
  */
 function updateGridPreviewNote() {
-  const rows = Math.max(1, parseInt($('#grid-rows')?.value, 10) || 1);
-  const cols = Math.max(1, parseInt($('#grid-cols')?.value, 10) || 1);
-  const dims = state.renderer.getSingleLabelDimensions();
-  const PX_PER_MM = 8;
-  const cellWMm = (dims.width / cols / PX_PER_MM).toFixed(1);
-  const cellHMm = (dims.height / rows / PX_PER_MM).toFixed(1);
+  const { rows, cols, gapMm } = readGridInputs();
   const note = $('#grid-preview-note');
-  if (note) {
-    note.textContent = `${rows * cols} piece${rows * cols === 1 ? '' : 's'}, each about ${cellWMm} × ${cellHMm} mm`;
+  if (!note) return;
+  const geometry = getGridGeometry(rows, cols, gapMm);
+  if (!geometry) {
+    note.textContent = 'The gaps are wider than the label - reduce the gap or the number of pieces.';
+    return;
   }
+  const pieceWMm = (geometry.pieceW / GRID_PX_PER_MM).toFixed(1);
+  const pieceHMm = (geometry.pieceH / GRID_PX_PER_MM).toFixed(1);
+  note.textContent = `${rows * cols} piece${rows * cols === 1 ? '' : 's'}, each about ${pieceWMm} × ${pieceHMm} mm`;
 }
 
 function openGridDialog() {
@@ -8045,17 +8073,19 @@ function init() {
   $('#grid-dialog')?.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closeGridDialog();
   });
-  $('#grid-rows')?.addEventListener('input', updateGridPreviewNote);
-  $('#grid-cols')?.addEventListener('input', updateGridPreviewNote);
+  ['#grid-rows', '#grid-cols', '#grid-gap'].forEach(sel => {
+    $(sel)?.addEventListener('input', updateGridPreviewNote);
+  });
   $('#grid-dialog-apply')?.addEventListener('click', () => {
-    const rows = Math.max(1, parseInt($('#grid-rows')?.value, 10) || 1);
-    const cols = Math.max(1, parseInt($('#grid-cols')?.value, 10) || 1);
-    const gapMm = Math.max(0, parseFloat($('#grid-gap')?.value) || 0);
+    const { rows, cols, gapMm } = readGridInputs();
     if (rows === 1 && cols === 1) {
       closeGridDialog();
       return;
     }
-    addGridLines(rows, cols, gapMm);
+    if (!addGridLines(rows, cols, gapMm)) {
+      showToast('The gaps are wider than the label', 'warning');
+      return;
+    }
     closeGridDialog();
   });
 

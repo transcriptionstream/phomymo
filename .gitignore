@@ -2,6 +2,7 @@
 !.github/
 *.md
 !README.md
+!NOTICE.md
 !docs/manual.md
 node_modules/
 
